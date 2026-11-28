@@ -1,5 +1,7 @@
 \documentclass[aspectratio=169,11pt]{beamer}
-% 6-minute talk: 8 slides (title + 7), ~45 s each. Backup slides come after \appendix.
+% 6-minute talk: 8 slides (title + 7 content slides), ~45 s each.
+% Backup slides come after \appendix and do not count.
+% Numbers are taken from the arXiv v2 PDF in ../paper/ (May 2024).
 
 %===============================================================================
 %  PACKAGES
@@ -9,9 +11,10 @@
 \usepackage{lmodern}
 \usepackage{amsmath, amssymb, bm}
 \usepackage{booktabs}
+\usepackage{array}
 \usepackage{graphicx}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta, positioning, shapes.geometric}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, calc}
 \usepackage[authoryear,round]{natbib}
 
 %===============================================================================
@@ -28,6 +31,8 @@
 \setbeamercolor{alerted text}{fg=mvaaccent}
 \setbeamercolor{block title}{fg=white,bg=mvablue}
 \setbeamercolor{block body}{bg=mvablue!6}
+\setbeamercolor{block title alerted}{fg=white,bg=mvaaccent}
+\setbeamercolor{block body alerted}{bg=mvaaccent!8}
 \setbeamerfont{frametitle}{series=\bfseries}
 \setbeamerfont{title}{series=\bfseries,size=\LARGE}
 \setbeamertemplate{navigation symbols}{}
@@ -67,8 +72,11 @@
   \IfFileExists{figures/#1}{\includegraphics[#2]{figures/#1}}{%
     \fbox{\parbox[c][0.4\textheight][c]{0.9\linewidth}{\centering\color{mvagray}\footnotesize\ttfamily figures/\detokenize{#1}}}}%
 }
+% Small grey source line at the bottom of a slide.
+\newcommand{\source}[1]{\par\vfill{\color{mvagray}\scriptsize #1}}
 
 \newcommand{\X}{\mathbf{X}}
+\newcommand{\Z}{\mathbf{Z}}
 
 %===============================================================================
 %  TITLE
@@ -82,149 +90,220 @@
 \begin{document}
 
 %===============================================================================
-% 1. Title  (~15 s)
+% 1. Title  (~10 s)
 %===============================================================================
 \begin{frame}[plain]
   \titlepage
 \end{frame}
 
 %===============================================================================
-% 2. Motivation  (~50 s)
+% 2. The paper at a glance  (~40 s)
 %===============================================================================
-\begin{frame}{Why this paper?}
-  \begin{itemize}
-    \item The atmosphere is \alert{chaotic}: a single forecast is not enough, we need a \emph{distribution} over futures.
-    \item Today: physics-based \alert{ensembles} (ECMWF ENS, \verify{50 members}), very expensive to run.
-    \item ML forecasters (GraphCast) beat physics, but are \emph{deterministic}: trained with MSE, they blur and give no uncertainty.
-  \end{itemize}
-  \vfill
-  \begin{block}{Why I chose it}
-    It sits exactly where I want to do research, \alert{ML for applied physics}: a generative model that learns a chaotic physical system,
-    respects its geometry, and is judged against the best physics-based baseline.
-    \todo{rephrase in your own words}
+\begin{frame}{The paper at a glance}
+  \small
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \textbf{Who, when}
+      \begin{itemize}
+        \item \alert{Google DeepMind}: I.~Price, A.~Sanchez-Gonzalez, F.~Alet, \dots, R.~Lam, M.~Willson.
+        \item arXiv \alert{Dec.\ 2023}, published in \emph{Nature} (vol.\ 637, \alert{2025}).
+      \end{itemize}
+      \vspace{2pt}
+      \textbf{For what}
+      \begin{itemize}
+        \item \alert{Medium-range} global forecasting: 15 days, 12\,h steps, $0.25^\circ$ grid, 80+ variables.
+        \item \alert{Probabilistic}: weather is chaotic, so it outputs an \emph{ensemble} of possible futures, not one forecast.
+        \item Target: ECMWF \alert{ENS}, the best operational physics-based ensemble.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \textbf{Related work}
+      \begin{itemize}
+        \item \emph{Deterministic ML forecasters}: FourCastNet \citep{pathak2022fourcastnet}, Pangu-Weather \citep{bi2023pangu}, \alert{GraphCast} \citep{lam2023graphcast}, same team.
+        \item \emph{Hybrid physics + ML}: NeuralGCM \citep{kochkov2024neuralgcm}.
+        \item \emph{Generative backbone}: EDM diffusion \citep{karras2022edm}.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%===============================================================================
+% 3. Architecture overview + the Markov hypothesis  (~50 s)
+%===============================================================================
+\begin{frame}{Architecture overview}
+  \begin{block}{Hypothesis: the last two states are enough}
+    \vspace{-4pt}
+    \[
+      p\big(\X^{1:T}\mid \X^{0},\X^{-1}\big) \;=\; \prod_{t=0}^{T-1} p_\theta\big(\X^{t+1} \mid \X^{t}, \X^{t-1}\big),
+      \qquad T = 30 \ (15 \text{ days}).
+    \]
+    \vspace{-10pt}
+    \begin{itemize}
+      \item Second-order Markov: $\X^{t-1}$ adds the \emph{trend}, which one partial snapshot $\X^t$ does not give.
+    \end{itemize}
   \end{block}
-\end{frame}
-
-%===============================================================================
-% 3. Task  (~45 s)
-%===============================================================================
-\begin{frame}{Task: sampling weather trajectories}
-  \begin{itemize}
-    \item State $\X^t$: \verify{6 surface + 6 atmospheric variables $\times$ 13 levels} on a \verify{$0.25^\circ$} global grid.
-    \item Goal: sample 15-day trajectories, with a Markov factorisation over \verify{12\,h} steps:
-      \[
-        p(\X^{1:T}\mid \X^{0},\X^{-1}) \;=\; \prod_{t=0}^{T-1} p_\theta\big(\X^{t+1} \mid \X^{t}, \X^{t-1}\big).
-      \]
-    \item \alert{Autoregressive sampling}: each sampled state is fed back as input $\Rightarrow$ one coherent trajectory per member.
-    \item Ensemble = $N$ independent trajectories, started from \verify{ERA5 + ensemble-analysis perturbations}.
-  \end{itemize}
-\end{frame}
-
-%===============================================================================
-% 4. Diffusion  (~50 s)
-%===============================================================================
-\begin{frame}{Each step is a conditional diffusion model}
-  \begin{itemize}
-    \item Generate the \alert{residual} $\mathbf{Z} = \X^{t+1} - \X^{t}$ \verify{(normalised)}, conditioned on $(\X^{t}, \X^{t-1})$.
-    \item Denoiser trained on all noise levels $\sigma$ \citep[EDM-style,][]{karras2022edm}:
-      \[
-        \mathcal{L}(\theta) = \mathbb{E}\Big[\lambda(\sigma)\,\big\| D_\theta(\mathbf{Z}+\sigma\bm{\varepsilon};\,\X^{t},\X^{t-1},\sigma) - \mathbf{Z}\big\|^2\Big].
-      \]
-    \item Noise $\bm{\varepsilon}$ sampled in \alert{spherical-harmonic} space: isotropic on the globe, not denser at the poles of the lat--lon grid.
-    \item Sampling: \verify{DPM-Solver++ 2S, 20 steps} per 12\,h step.
-  \end{itemize}
-\end{frame}
-
-%===============================================================================
-% 5. Architecture -- the graph part  (~55 s)
-%===============================================================================
-\begin{frame}{The denoiser: a graph transformer on the sphere}
+  \vspace{2pt}
   \centering
   \begin{tikzpicture}[
-      node distance=0.9cm,
-      box/.style={draw=mvablue, fill=mvablue!8, rounded corners, minimum width=2.6cm, minimum height=1.1cm, align=center, font=\small},
+      node distance=0.55cm,
+      box/.style={draw=mvablue, fill=mvablue!8, rounded corners, minimum width=2.55cm, minimum height=1.05cm, align=center, font=\footnotesize},
       arr/.style={-{Stealth}, thick, mvablue}]
-    \node[box] (in)  {Noisy residual\\+ conditioning\\(lat--lon grid)};
-    \node[box, right=of in]  (enc) {\textbf{Encoder}\\grid $\to$ mesh\\(GNN)};
-    \node[box, right=of enc] (proc) {\textbf{Processor}\\graph transformer\\on icosahedral mesh};
-    \node[box, right=of proc] (dec) {\textbf{Decoder}\\mesh $\to$ grid\\(GNN)};
+    \node[box] (in)  {Noisy residual $\Z_n$\\+ $(\X^{t},\X^{t-1})$\\lat--lon grid};
+    \node[box, right=of in]  (enc) {\textbf{Encoder}\\grid $\to$ mesh\\GNN};
+    \node[box, right=of enc] (proc) {\textbf{Processor}\\graph transformer\\icosahedral mesh};
+    \node[box, right=of proc] (dec) {\textbf{Decoder}\\mesh $\to$ grid\\GNN};
+    \node[box, right=of dec] (out) {Denoised\\residual\\lat--lon grid};
     \draw[arr] (in) -- (enc);
     \draw[arr] (enc) -- (proc);
     \draw[arr] (proc) -- (dec);
-    \draw[arr, mvaaccent] (proc.north) to[out=60,in=120,looseness=4] node[above, font=\scriptsize]{\verify{$L$ layers}} (proc.north);
+    \draw[arr] (dec) -- (out);
   \end{tikzpicture}
-  \vfill
   \raggedright
   \begin{itemize}
-    \item Mesh: icosahedron refined \verify{6 times} (\verify{$\sim$41k nodes}), near-uniform on the sphere.
-    \item vs GraphCast: \verify{single mesh} instead of multi-mesh, \alert{attention over $k$-hop neighbourhoods} instead of MLP message passing.
-    \item Course link: the mesh's graph-Laplacian eigenvectors \alert{are the spherical harmonics} (checked numerically, backup). Spectral graph theory on the mesh = harmonic analysis on the sphere.
+    \item Each 12\,h step is a \alert{conditional diffusion model} on the residual $\Z = \X^{t+1}-\X^{t}$ (normalised).
+    \item Rolled out \alert{autoregressively}: each sampled state is fed back as input.
   \end{itemize}
 \end{frame}
 
 %===============================================================================
-% 6. Results  (~60 s)
+% 4. How the denoiser generates one step  (~55 s)
 %===============================================================================
-\begin{frame}{Results against ECMWF ENS}
-  \begin{columns}[c]
-    \begin{column}{0.5\textwidth}
-      \centering
-      \figorplaceholder{crps_scorecard.pdf}{width=\linewidth}\\[2pt]
-      {\scriptsize CRPS scorecard, GenCast vs ENS \todo{export from paper}}
-    \end{column}
-    \begin{column}{0.48\textwidth}
-      \begin{itemize}
-        \item Better \alert{CRPS} on \verify{97.2\%} of \verify{1320} targets (variable $\times$ level $\times$ lead time).
-        \item Well \alert{calibrated}: spread/skill $\approx 1$.
-        \item Better on \alert{extremes}, \alert{cyclone tracks} and regional \alert{wind power}.
-        \item 15-day member in \verify{8 min} on one \verify{TPU v5}.
-      \end{itemize}
-    \end{column}
-  \end{columns}
+\begin{frame}{From noise to weather: iterative denoising}
+  \centering
+  \begin{tikzpicture}[
+      st/.style={draw=mvablue, fill=mvablue!8, rounded corners, minimum width=1.25cm, minimum height=0.8cm, font=\small},
+      fn/.style={draw=mvaaccent, fill=mvaaccent!12, rounded corners, minimum width=0.9cm, minimum height=0.6cm, font=\footnotesize},
+      arr/.style={-{Stealth}, thick, mvablue}]
+    \node[st] (z0) {$\Z_0$};
+    \node[fn, right=0.35cm of z0] (r1) {$r_\theta$};
+    \node[st, right=0.35cm of r1] (z1) {$\Z_1$};
+    \node[fn, right=0.35cm of z1] (r2) {$r_\theta$};
+    \node[right=0.3cm of r2, font=\large] (dots) {$\cdots$};
+    \node[fn, right=0.3cm of dots] (rn) {$r_\theta$};
+    \node[st, right=0.35cm of rn] (zn) {$\Z_N$};
+    \node[st, right=0.7cm of zn, minimum width=2.2cm] (x) {$\X^{t+1} = \X^{t} + S\,\Z_N$};
+    \draw[arr] (z0) -- (r1); \draw[arr] (r1) -- (z1); \draw[arr] (z1) -- (r2);
+    \draw[arr] (r2) -- (dots); \draw[arr] (dots) -- (rn); \draw[arr] (rn) -- (zn); \draw[arr] (zn) -- (x);
+    \node[below=0.1cm of z0, font=\scriptsize, align=center, mvagray] {noise on the\\sphere, $\sigma_0 = 80$};
+    \node[below=0.1cm of zn, font=\scriptsize, align=center, mvagray] {clean,\\$\sigma_N = 0$};
+    \node[above=0.25cm of r2, font=\scriptsize, mvaaccent] (cond) {conditioned on $(\X^{t},\X^{t-1})$ and $\sigma$};
+  \end{tikzpicture}
+  \vspace{2pt}
+  \raggedright\small
+  \begin{itemize}
+    \item \alert{Start}: $\Z_0$ = isotropic Gaussian noise on the sphere, sampled in \emph{spherical-harmonic} space (flat spectrum, not denser at the poles).
+    \item \alert{Denoise}: $N = 20$ solver steps lower the noise level $\sigma$ from 80 to 0; each step calls the encoder--processor--decoder network.
+    \item \alert{Ensemble}: a new noise draw gives a new, sharp trajectory; 50 draws $=$ 50 members.
+  \end{itemize}
 \end{frame}
 
 %===============================================================================
-% 7. Critical assessment  (~50 s)
+% 5. Training on ERA5  (~45 s)
 %===============================================================================
-\begin{frame}{Critical assessment}
+\begin{frame}{Training on ERA5 reanalysis}
   \begin{columns}[T]
-    \begin{column}{0.48\textwidth}
-      \textbf{Strengths}
+    \begin{column}{0.46\textwidth}
+      \begin{block}{What is a reanalysis?}
+        \small
+        Decades of past observations (satellites, stations, balloons, aircraft) are fused with \alert{one fixed} modern forecast model by \alert{data assimilation}.
+        Result: a consistent, gap-free best estimate of the whole atmosphere, everywhere, every hour.
+      \end{block}
       \begin{itemize}
-        \item Rigorous probabilistic evaluation against the \emph{strongest} operational baseline.
-        \item Samples are full trajectories: usable for downstream tasks (cyclones, energy).
-        \item Geometry-aware design: mesh on the sphere, isotropic noise.
+        \small
+        \item ERA5 \citep{hersbach2020era5}: ECMWF, hourly, $\approx 0.25^\circ$, 1940 to today.
       \end{itemize}
     \end{column}
-    \begin{column}{0.48\textwidth}
-      \textbf{Limitations}
+    \begin{column}{0.51\textwidth}
+      \textbf{How GenCast is trained}
       \begin{itemize}
-        \item Still needs NWP \alert{data assimilation} for its initial conditions.
-        \item Each step is an iterative sampler: \alert{costly} compared with one forward pass.
-        \item No explicit physical constraints (e.g.\ conservation laws); generalisation to a \alert{changing climate} unclear.
+        \small
+        \item Data: \alert{1979--2018} (40 years); test year 2019.
+        \item Denoising loss: corrupt $\Z$ with noise $\bm\varepsilon$ at level $\sigma$, regress the clean residual:
+          \[
+            \mathbb{E}\Big[\lambda(\sigma)\sum_{i,j} w_j\, a_i\,\big(D_\theta(\Z+\bm\varepsilon;\dots,\sigma)_{ij} - Z_{ij}\big)^2\Big]
+          \]
+          $w_j$: per-variable weight, $a_i$: grid-cell area.
+        \item Only \alert{single 12\,h steps}, never its own rollouts.
+        \item Two stages: $1^\circ$ pre-training, then fine-tuning at $0.25^\circ$ ($\approx 5$ days on 32 TPUv5 in total).
       \end{itemize}
     \end{column}
   \end{columns}
 \end{frame}
 
 %===============================================================================
-% 8. Take-aways  (~35 s)
+% 6. Grid choice  (~40 s)
 %===============================================================================
-\begin{frame}{Take-aways and open questions}
-  \begin{block}{Take-aways}
-    \begin{itemize}
-      \item Generative models + GNNs on the sphere now beat the best physics-based ensemble.
-      \item The gain comes from \emph{sampling} the dynamics instead of regressing their mean.
-    \end{itemize}
-  \end{block}
-  \begin{block}{Open questions (ML $\times$ physics)}
-    \begin{itemize}
-      \item Learn data assimilation too, directly from observations?
-      \item Build physical constraints into generative surrogates of chaotic systems?
-    \end{itemize}
-  \end{block}
-  \vfill
-  \centering{\color{mvablue}\large\bfseries Thank you! Questions?}
+\begin{frame}{Grid choice: an icosahedral mesh for even coverage}
+  \begin{columns}[c]
+    \begin{column}{0.47\textwidth}
+      \centering
+      \figorplaceholder{ico_vs_latlon.png}{width=\linewidth}\\[2pt]
+      {\scriptsize Left: icosphere, refined 3 times. Right: $7.5^\circ$ lat--lon grid.}
+    \end{column}
+    \begin{column}{0.51\textwidth}
+      \small
+      \textbf{Lat--lon grid} ($0.25^\circ$: $721 \times 1440 \approx 1$M cells)
+      \begin{itemize}
+        \item East--west spacing $\propto \cos(\text{latitude})$: $\approx 28$\,km at the equator, $\to 0$ at the poles.
+        \item Points \alert{crowd at the poles}: wasted compute, uneven neighbourhoods.
+      \end{itemize}
+      \textbf{Icosahedral mesh} (internal, for the processor)
+      \begin{itemize}
+        \item Icosahedron, split each triangle into 4 and project onto the sphere, \alert{6 times} $\Rightarrow \approx 41$k nodes.
+        \item Edges all within $\approx \pm 10\%$ of the mean ($\approx 1^\circ$): \alert{near-uniform density}, no poles.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%===============================================================================
+% 7. Metrics and what they mean in practice  (~45 s)
+%===============================================================================
+\begin{frame}{Evaluation metrics and real-world use}
+  \small
+  \centering
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabular}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.33\textwidth} >{\raggedright\arraybackslash}p{0.33\textwidth}}
+    \toprule
+    \textbf{Metric} & \textbf{Question it answers} & \textbf{Real-world use} \\
+    \midrule
+    \textcolor{mvaaccent}{CRPS} \citep{gneiting2007scoring} & Is the forecast \emph{distribution} close to the truth, at each point? & Main skill score: 1320 targets (variable $\times$ level $\times$ lead time) \\
+    Spread/skill, rank histograms & Is the ensemble \textcolor{mvaaccent}{calibrated} (neither over- nor under-confident)? & Trust in the stated probabilities \\
+    Relative economic value, Brier score & Does it help decide whether to act? & \textcolor{mvaaccent}{Extreme} heat, cold, wind; \textcolor{mvaaccent}{cyclone} warnings \\
+    Pooled CRPS, regional wind power & Is the \emph{spatial structure} right? & \textcolor{mvaaccent}{Wind farm} output, grid balancing \\
+    \bottomrule
+  \end{tabular}
+  \source{$\mathrm{CRPS}(F,y) = \mathbb{E}|X-y| - \tfrac12\,\mathbb{E}|X-X'|$ with $X, X' \sim F$ independent; lower is better. Each model is scored against its own analysis (ERA5 for GenCast).}
+\end{frame}
+
+%===============================================================================
+% 8. Results and take-away  (~60 s)
+%===============================================================================
+\begin{frame}{Results: GenCast vs ECMWF ENS (test year 2019)}
+  \begin{columns}[T]
+    \begin{column}{0.53\textwidth}
+      \begin{itemize}
+        \small
+        \item Better CRPS on \alert{97.4\%} of 1320 targets, \alert{99.8\%} beyond 36\,h.
+        \item \alert{Well calibrated}: spread/skill $\approx 1$, flat rank histograms.
+        \item \alert{Extremes}: $1.9\times$ the economic value of ENS for a record heatwave warning.
+        \item \alert{Cyclones}: $+38\%$ / $+106\%$ economic value at 3 / 5 days.
+        \item \alert{Wind power}: $\approx 20\%$ better CRPS up to 2 days.
+        \item \alert{Cost}: one 15-day member in 8\,min on one TPUv5.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \begin{alertblock}{Key insight}
+        A model with \alert{no physics equations} inside, learnt only from 40 years of data, beats the best \alert{physics-based PDE solver} ensemble.
+      \end{alertblock}
+      \vspace{2pt}
+      {\footnotesize\color{mvagray}
+      Caveat: physics is still there \emph{indirectly}. ERA5 and the initial conditions come from an NWP model with data assimilation.}
+      \vspace{6pt}
+
+      \centering{\color{mvablue}\large\bfseries Thank you! Questions?}
+    \end{column}
+  \end{columns}
 \end{frame}
 
 %===============================================================================
@@ -236,8 +315,61 @@
 \begin{frame}[allowframebreaks]{References}
   \footnotesize
   \bibliographystyle{plainnat}
-  \nocite{lam2023graphcast, hersbach2020era5}
+  \nocite{price2025gencast}
   \bibliography{references}
+\end{frame}
+
+\begin{frame}{Backup: critical assessment}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{Strengths}
+      \begin{itemize}
+        \item Rigorous probabilistic evaluation against the \emph{strongest} operational baseline.
+        \item Samples are full, sharp trajectories: usable for downstream tasks (cyclones, energy).
+        \item Geometry-aware design: mesh on the sphere, isotropic noise.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Limitations}
+      \begin{itemize}
+        \item Still needs NWP \alert{data assimilation} for its initial conditions.
+        \item Each step is an iterative sampler (39 network calls): \alert{costlier} than a deterministic model.
+        \item Trained and evaluated on ERA5, not on operational inputs; generalisation to a \alert{changing climate} unclear.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Backup: GraphCast vs GenCast}
+  \centering
+  \begin{tabular}{lll}
+    \toprule
+                 & \textbf{GraphCast} \citep{lam2023graphcast} & \textbf{GenCast} \\
+    \midrule
+    Output       & deterministic state & sample from a distribution \\
+    Mesh         & multi-mesh (all refinements) & single 6-refined icosahedral mesh \\
+    Processor    & message passing (MLPs on edges) & graph transformer, 32-hop attention \\
+    Training     & MSE + autoregressive fine-tuning & denoising, single 12\,h steps only \\
+    Uncertainty  & none (blurry at long lead times) & ensemble of sharp trajectories \\
+    \bottomrule
+  \end{tabular}
+\end{frame}
+
+\begin{frame}{Backup: denoiser and training details}
+  \small
+  \begin{itemize}
+    \item Preconditioned denoiser \citep{karras2022edm}, $\sigma_{\text{data}} = 1$:
+      \[
+        D_\theta(\Z_\sigma;\X^{t},\X^{t-1},\sigma) = c_{\text{skip}}(\sigma)\,\Z_\sigma + c_{\text{out}}(\sigma)\, f_\theta\big(c_{\text{in}}(\sigma)\Z_\sigma;\,\X^{t},\X^{t-1},c_{\text{noise}}(\sigma)\big).
+      \]
+    \item Conditioning: $(\X^{t},\X^{t-1})$ concatenated on the channels; $\sigma$ enters through conditional layer norm.
+    \item Processor: 16 transformer blocks, width 512, 4 heads, each mesh node attends to its \alert{32-hop neighbourhood}.
+    \item Sampler: DPM-Solver++ 2S \citep{lu2022dpmsolverpp}, 20 steps $=$ 39 network calls, plus stochastic churn and noise inflation.
+    \item Training noise levels drawn to match the sampling schedule (not log-normal as in EDM).
+    \item Stage 1: $1^\circ$ data, 5-refined mesh, 2M steps ($\approx 3.5$ days). Stage 2: $0.25^\circ$, 6-refined mesh, 64k steps ($\approx 1.5$ days). 32 TPUv5.
+    \item ERA5 uses one fixed model version $\Rightarrow$ no jumps from model upgrades, unlike archived operational analyses.
+    \item Ensemble-mean RMSE: as good or better than ENS on 96\% of targets.
+  \end{itemize}
 \end{frame}
 
 \begin{frame}{Backup: spherical harmonics and the graph Laplacian}
@@ -284,25 +416,10 @@
       \begin{itemize}
         \item i.i.d.\ noise per lat--lon pixel: lat--lon cells shrink near the poles, so large-scale noise power drops to \alert{$0.19\times$} at $80^\circ$.
         \item White noise in spherical-harmonic space ($\hat\varepsilon_{\ell m} \sim \mathcal N(0,1)$): \alert{flat}, i.e.\ isotropic.
-        \item Isotropic Gaussian field $\Leftrightarrow$ independent $\hat\varepsilon_{\ell m}$ with variance depending only on $\ell$.
+        \item The paper: a ``small but consistent improvement'' over i.i.d.\ grid noise.
       \end{itemize}
     \end{column}
   \end{columns}
-\end{frame}
-
-\begin{frame}{Backup: GraphCast vs GenCast}
-  \centering
-  \begin{tabular}{lll}
-    \toprule
-                 & \textbf{GraphCast} \citep{lam2023graphcast} & \textbf{GenCast} \\
-    \midrule
-    Output       & deterministic state & sample from a distribution \\
-    Mesh         & multi-mesh (all refinements) & \verify{single refined mesh} \\
-    Processor    & message passing (MLPs on edges) & \verify{graph transformer} \\
-    Training     & MSE + autoregressive fine-tuning & denoising (diffusion) \\
-    Uncertainty  & none & ensemble of trajectories \\
-    \bottomrule
-  \end{tabular}
 \end{frame}
 
 \end{document}
