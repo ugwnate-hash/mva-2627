@@ -20,7 +20,7 @@ GitHub's notebook preview is read-only; use Colab to execute the notebook. Run t
 
 ```python
 !git clone https://github.com/ugwnate-hash/mva-2627.git /content/mva-2627
-%cd /content/mva-2627/MVA13679-Geometry-Processing-GDL/tp/TD1
+%cd /content/mva-2627/GDL/tp/TD1
 %pip install -r requirements.txt
 ```
 
