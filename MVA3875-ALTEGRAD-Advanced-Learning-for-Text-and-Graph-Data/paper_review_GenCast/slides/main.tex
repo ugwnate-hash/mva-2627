@@ -1,5 +1,5 @@
 \documentclass[aspectratio=169,11pt]{beamer}
-% 6-minute talk: 8 slides (title + 7 content slides), ~45 s each.
+% 6-minute talk: 9 slides (title + 8 content slides), ~40 s each.
 % Backup slides come after \appendix and do not count.
 % Numbers are taken from the arXiv v2 PDF in ../paper/ (May 2024).
 
@@ -47,9 +47,9 @@
   \end{beamercolorbox}%
 }
 
-% Footer: "n / 8" in the main talk, "Backup" in the appendix.
+% Footer: "n / 9" in the main talk, "Backup" in the appendix.
 \newif\ifbackup
-\newcommand{\mainslides}{8}
+\newcommand{\mainslides}{9}
 \setbeamertemplate{footline}{%
   \leavevmode\hbox{%
     \begin{beamercolorbox}[wd=\paperwidth,ht=2.5ex,dp=1ex,leftskip=1em,rightskip=1em]{}
@@ -101,19 +101,24 @@
 %===============================================================================
 \begin{frame}{The paper at a glance}
   \small
+  \begin{alertblock}{Guiding question}
+    \centering
+    Can a model learnt \alert{only from data} give 15-day \alert{probabilistic} forecasts that beat\\
+    ECMWF \alert{ENS}, the best operational physics-based ensemble?
+  \end{alertblock}
+  \vspace{2pt}
   \begin{columns}[T]
     \begin{column}{0.52\textwidth}
       \textbf{Who, when}
       \begin{itemize}
-        \item \alert{Google DeepMind}: I.~Price, A.~Sanchez-Gonzalez, F.~Alet, \dots, R.~Lam, M.~Willson.
+        \item \alert{Google DeepMind}: I.~Price, \dots, R.~Lam, M.~Willson.
         \item arXiv \alert{Dec.\ 2023}, published in \emph{Nature} (vol.\ 637, \alert{2025}).
       \end{itemize}
       \vspace{2pt}
       \textbf{For what}
       \begin{itemize}
         \item \alert{Medium-range} global forecasting: 15 days, 12\,h steps, $0.25^\circ$ grid, 80+ variables.
-        \item \alert{Probabilistic}: weather is chaotic, so it outputs an \emph{ensemble} of possible futures, not one forecast.
-        \item Target: ECMWF \alert{ENS}, the best operational physics-based ensemble.
+        \item \alert{Probabilistic}: weather is chaotic, so it outputs an \emph{ensemble} of possible futures.
       \end{itemize}
     \end{column}
     \begin{column}{0.45\textwidth}
@@ -121,7 +126,7 @@
       \begin{itemize}
         \item \emph{Deterministic ML forecasters}: FourCastNet \citep{pathak2022fourcastnet}, Pangu-Weather \citep{bi2023pangu}, \alert{GraphCast} \citep{lam2023graphcast}, same team.
         \item \emph{Hybrid physics + ML}: NeuralGCM \citep{kochkov2024neuralgcm}.
-        \item \emph{Generative backbone}: EDM diffusion \citep{karras2022edm}.
+        \item \emph{Diffusion models}: EDM, \citet{karras2022edm}: GenCast's denoiser and noise schedule.
       \end{itemize}
     \end{column}
   \end{columns}
@@ -131,6 +136,7 @@
 % 3. Architecture overview + the Markov hypothesis  (~50 s)
 %===============================================================================
 \begin{frame}{Architecture overview}
+  \vspace{-4pt}
   \begin{block}{Hypothesis: the last two states are enough}
     \vspace{-4pt}
     \[
@@ -144,24 +150,11 @@
   \end{block}
   \vspace{2pt}
   \centering
-  \begin{tikzpicture}[
-      node distance=0.55cm,
-      box/.style={draw=mvablue, fill=mvablue!8, rounded corners, minimum width=2.55cm, minimum height=1.05cm, align=center, font=\footnotesize},
-      arr/.style={-{Stealth}, thick, mvablue}]
-    \node[box] (in)  {Noisy residual $\Z_n$\\+ $(\X^{t},\X^{t-1})$\\lat--lon grid};
-    \node[box, right=of in]  (enc) {\textbf{Encoder}\\grid $\to$ mesh\\GNN};
-    \node[box, right=of enc] (proc) {\textbf{Processor}\\graph transformer\\icosahedral mesh};
-    \node[box, right=of proc] (dec) {\textbf{Decoder}\\mesh $\to$ grid\\GNN};
-    \node[box, right=of dec] (out) {Denoised\\residual\\lat--lon grid};
-    \draw[arr] (in) -- (enc);
-    \draw[arr] (enc) -- (proc);
-    \draw[arr] (proc) -- (dec);
-    \draw[arr] (dec) -- (out);
-  \end{tikzpicture}
-  \raggedright
+  \figorplaceholder{graphcast_enc_proc_dec.png}{height=0.31\textheight}\\[-1pt]
+  {\scriptsize\color{mvagray} Figure: GraphCast \citep{lam2023graphcast}. GenCast keeps the encoder and decoder GNNs; processor $=$ attention on $M^6$ only (slide~7).\par}
+  \raggedright\small
   \begin{itemize}
-    \item Each 12\,h step is a \alert{conditional diffusion model} on the residual $\Z = \X^{t+1}-\X^{t}$ (normalised).
-    \item Rolled out \alert{autoregressively}: each sampled state is fed back as input.
+    \item Each 12\,h step is a \alert{conditional diffusion model} on the residual $\Z = \X^{t+1}-\X^{t}$ (input: noisy $\Z_n$ + $(\X^{t},\X^{t-1})$), rolled out \alert{autoregressively}.
   \end{itemize}
 \end{frame}
 
@@ -257,7 +250,35 @@
 \end{frame}
 
 %===============================================================================
-% 7. Metrics and what they mean in practice  (~45 s)
+% 7. Processor: local attention on the mesh  (~45 s)
+%===============================================================================
+\begin{frame}{Processor: self-attention restricted to a mesh neighbourhood}
+  \begin{columns}[c]
+    \begin{column}{0.4\textwidth}
+      \centering
+      \figorplaceholder{attention_globe.png}{width=\linewidth}\\[1pt]
+      {\scriptsize Nodes one query (Paris) attends to.}
+    \end{column}
+    \begin{column}{0.58\textwidth}
+      \small
+      \begin{itemize}
+        \item Tokens $=$ the $\approx 41$k \alert{mesh nodes}, not the 1M grid cells. 1 hop $=$ 1 mesh edge $\approx 120$\,km.
+        \item Node $i$ attends to itself and all nodes \alert{within 32 hops}:
+          \vspace{-4pt}
+          \[
+            \mathbf h_i' = \sum_{j \in \mathcal N_{32}(i)} \operatorname{softmax}_j\!\Big(\tfrac{\mathbf q_i^\top \mathbf k_j}{\sqrt d}\Big)\, \mathbf v_j
+          \]
+          \vspace{-8pt}
+        \item $\approx 3.1$k keys per query ($7.5\%$ of the mesh, radius $\approx 35^\circ$): $13\times$ cheaper than full attention on the mesh.
+        \item 16 blocks $\times$ 32 hops $\gg$ mesh diameter ($\approx 190$ hops) $\Rightarrow$ \alert{global} receptive field. GraphCast used multi-mesh shortcut edges instead.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \source{Paper (App.\ D.3): $k=32$, 16 blocks, width 512, 4 heads. Sizes: own computation on the 6-refined icosphere.}
+\end{frame}
+
+%===============================================================================
+% 8. Metrics and what they mean in practice  (~45 s)
 %===============================================================================
 \begin{frame}{Evaluation metrics and real-world use}
   \small
@@ -277,7 +298,7 @@
 \end{frame}
 
 %===============================================================================
-% 8. Results and take-away  (~60 s)
+% 9. Results and take-away  (~60 s)
 %===============================================================================
 \begin{frame}{Results: GenCast vs ECMWF ENS (test year 2019)}
   \begin{columns}[T]
@@ -293,7 +314,7 @@
       \end{itemize}
     \end{column}
     \begin{column}{0.44\textwidth}
-      \begin{alertblock}{Key insight}
+      \begin{alertblock}{Can data alone beat ENS? Yes.}
         A model with \alert{no physics equations} inside, learnt only from 40 years of data, beats the best \alert{physics-based PDE solver} ensemble.
       \end{alertblock}
       \vspace{2pt}
@@ -353,6 +374,10 @@
     Uncertainty  & none (blurry at long lead times) & ensemble of sharp trajectories \\
     \bottomrule
   \end{tabular}
+  \vfill
+  \figorplaceholder{graphcast_multimesh.png}{width=0.85\textwidth}\\[1pt]
+  {\scriptsize\color{mvagray} GraphCast's processor passes messages on all of $M^0,\dots,M^6$ at once: coarse-mesh edges carry long-range information in a few steps.
+  GenCast keeps only $M^6$ and gets range from the 32-hop attention window. Figure from \citet{lam2023graphcast}.\par}
 \end{frame}
 
 \begin{frame}{Backup: denoiser and training details}
