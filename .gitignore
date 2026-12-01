@@ -21,3 +21,9 @@ ALTEGRAD/**/*Zone.Identifier
 # Foundations of LLMs project: build artifacts (the corpus itself lives in ~/.cache/huggingface)
 LLM/**/*Zone.Identifier
 LLM/project/*.zip
+
+# Foundations of LLMs project: trained weights and training logs
+LLM/project/ckpt_saves/
+LLM/project/checkpoints/
+LLM/project/**/*.safetensors
+!LLM/project/tests/fixtures/*.safetensors
