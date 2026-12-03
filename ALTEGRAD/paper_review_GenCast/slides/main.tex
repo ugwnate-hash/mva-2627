@@ -162,32 +162,23 @@
 % 4. How the denoiser generates one step  (~55 s)
 %===============================================================================
 \begin{frame}{From noise to weather: iterative denoising}
-  \centering
-  \begin{tikzpicture}[
-      st/.style={draw=mvablue, fill=mvablue!8, rounded corners, minimum width=1.25cm, minimum height=0.8cm, font=\small},
-      fn/.style={draw=mvaaccent, fill=mvaaccent!12, rounded corners, minimum width=0.9cm, minimum height=0.6cm, font=\footnotesize},
-      arr/.style={-{Stealth}, thick, mvablue}]
-    \node[st] (z0) {$\Z_0$};
-    \node[fn, right=0.35cm of z0] (r1) {$r_\theta$};
-    \node[st, right=0.35cm of r1] (z1) {$\Z_1$};
-    \node[fn, right=0.35cm of z1] (r2) {$r_\theta$};
-    \node[right=0.3cm of r2, font=\large] (dots) {$\cdots$};
-    \node[fn, right=0.3cm of dots] (rn) {$r_\theta$};
-    \node[st, right=0.35cm of rn] (zn) {$\Z_N$};
-    \node[st, right=0.7cm of zn, minimum width=2.2cm] (x) {$\X^{t+1} = \X^{t} + S\,\Z_N$};
-    \draw[arr] (z0) -- (r1); \draw[arr] (r1) -- (z1); \draw[arr] (z1) -- (r2);
-    \draw[arr] (r2) -- (dots); \draw[arr] (dots) -- (rn); \draw[arr] (rn) -- (zn); \draw[arr] (zn) -- (x);
-    \node[below=0.1cm of z0, font=\scriptsize, align=center, mvagray] {noise on the\\sphere, $\sigma_0 = 80$};
-    \node[below=0.1cm of zn, font=\scriptsize, align=center, mvagray] {clean,\\$\sigma_N = 0$};
-    \node[above=0.25cm of r2, font=\scriptsize, mvaaccent] (cond) {conditioned on $(\X^{t},\X^{t-1})$ and $\sigma$};
-  \end{tikzpicture}
-  \vspace{2pt}
-  \raggedright\small
-  \begin{itemize}
-    \item \alert{Start}: $\Z_0$ = isotropic Gaussian noise on the sphere, sampled in \emph{spherical-harmonic} space (flat spectrum, not denser at the poles).
-    \item \alert{Denoise}: $N = 20$ solver steps lower the noise level $\sigma$ from 80 to 0; each step calls the encoder--processor--decoder network.
-    \item \alert{Ensemble}: a new noise draw gives a new, sharp trajectory; 50 draws $=$ 50 members.
-  \end{itemize}
+  \begin{columns}[c]
+    \begin{column}{0.37\textwidth}
+      \centering
+      \figorplaceholder{gencast_fig1.png}{height=0.8\textheight}\\[1pt]
+      {\scriptsize\color{mvagray} Figure 1 of \citet{price2025gencast}.\par}
+    \end{column}
+    \begin{column}{0.6\textwidth}
+      \small
+      \begin{itemize}
+        \item \alert{Start} (top): $\Z^{t}_0$ = isotropic Gaussian noise on the sphere, $\sigma_0 = 80$, sampled in \emph{spherical-harmonic} space (flat spectrum, not denser at the poles).
+        \item \alert{Denoise} (blue box, top to bottom): $N = 20$ solver steps $r_\theta$ lower the noise level $\sigma$ from 80 to 0. Each step calls the encoder--processor--decoder network, conditioned on $(\X^{t},\X^{t-1})$ and $\sigma$.
+        \item \alert{Update} ($\oplus$): $\Z^{t}_N$ is the residual, so $\X^{t+1} = \X^{t} + S\,\Z^{t}_N$.
+        \item \alert{Roll out} (left to right): $\X^{t+1}$ becomes the next conditioning input; new noise at each of the $T = 30$ steps (15 days).
+        \item \alert{Ensemble}: a new noise draw gives a new, sharp trajectory; 50 draws $=$ 50 members.
+      \end{itemize}
+    \end{column}
+  \end{columns}
 \end{frame}
 
 %===============================================================================
