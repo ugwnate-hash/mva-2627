@@ -4,3 +4,6 @@
 [submodule "MVA12876-Geometric-Data-Analysis"]
 	path = GDA/project
 	url = https://github.com/ugwnate-hash/mva-gda.git
+[submodule "GDL/project/3DShape2VecSet"]
+	path = GDL/project/3DShape2VecSet
+	url = https://github.com/ugwnate-hash/3DShape2VecSet.git
