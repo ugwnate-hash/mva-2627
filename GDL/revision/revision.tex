@@ -1,0 +1,321 @@
+% GDL (MVA 2026-27) -- revision sheet, lectures 1-5, and links with our 3DShape2VecSet presentation.
+% Build: latexmk -pdf revision.tex
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=1.6cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx}
+\usepackage{enumitem}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{multicol}
+\usepackage{graphicx}
+\usepackage[font=footnotesize,labelformat=empty,skip=2pt]{caption}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,angles,quotes}
+\graphicspath{{figures/}}
+\usepackage[colorlinks=true,linkcolor=NavyBlue]{hyperref}
+\setlist{nosep,leftmargin=*}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\setlength{\columnsep}{18pt}
+\newcommand{\key}[1]{\textbf{\color{BrickRed}#1}}
+\newcommand{\link}[1]{\par\smallskip\fcolorbox{NavyBlue}{NavyBlue!6}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\small\textbf{$\to$ 3DShape2VecSet.} #1}}\par}
+\newcommand{\R}{\mathbb R}
+\newcommand{\x}{\mathbf x}
+\DeclareMathOperator{\tr}{tr}
+% figure inside a column (no floats in multicols): \fig[width]{file}{caption}
+\newcommand{\fig}[3][\linewidth]{\par\smallskip{\centering\includegraphics[width=#1]{#2}\par\captionof{figure}{#3}}\smallskip}
+\newcommand{\tikzfig}[2]{\par\smallskip{\centering#1\par\captionof{figure}{#2}}\smallskip}
+\tikzset{blk/.style={draw=black!60,rounded corners=2pt,fill=NavyBlue!8,font=\scriptsize,align=center,inner sep=2.5pt,minimum height=6mm},
+         ar/.style={-{Stealth[length=1.6mm]},thick,black!70},
+         lab/.style={font=\tiny,text=black!70,align=center}}
+
+\title{\vspace{-1.2cm}Geometry Processing \& Geometric Deep Learning --- revision sheet\\
+\large Lectures 1--5, with links to our 3DShape2VecSet presentation}
+\author{}\date{\vspace{-1.6cm}}
+\begin{document}
+\maketitle
+
+\textbf{Sign conventions.} $\Delta f=\operatorname{div}\nabla f$ ($\le0$ as an operator). $W$ = cotangent
+\emph{stiffness} matrix, positive semidefinite, discretises $-\Delta$; $A$ = lumped (diagonal) area/mass matrix.
+Blue boxes ($\to$) link a notion to the paper or to our experiments; Section~6 collects them.
+
+\begin{multicols}{2}
+% =====================================================================
+\section{Surfaces, curvature, Laplace--Beltrami (L1)}
+
+\textbf{Metric.} Parametrisation $f:U\subset\R^2\to\R^3$, $J=[f_u\,f_v]$, first fundamental form $g=J^\top J$.
+Length $\int\sqrt{\dot c^\top g\,\dot c}$, area $\int\sqrt{\det g}$. Anything computable from $g$ alone
+(lengths, angles, geodesics) is \key{intrinsic} $=$ invariant under isometries.
+
+\textbf{Curvature.} Curve: $\kappa=1/$(radius of osculating circle). Surface: normal sections give
+$\kappa_n(\theta)=\kappa_1\cos^2\theta+\kappa_2\sin^2\theta$ (Euler). Gaussian $K=\kappa_1\kappa_2$
+(intrinsic, \emph{Theorema Egregium}); mean $H=\frac12(\kappa_1+\kappa_2)$ (extrinsic).
+$K>0$ sphere-like, $K<0$ saddle, $K=0$ folded paper.
+Geodesic triangle: $\alpha+\beta+\gamma-\pi=\int_T K\,dA$.
+\key{Gauss--Bonnet}: $\int_M K\,dA=2\pi\chi$. Discrete: angle defect $\kappa_i=2\pi-\sum_{T\ni i}\theta_i^T$, $\sum_i\kappa_i=2\pi\chi$.
+Intrinsic data are not enough to fix a surface (isometric but different embeddings).
+
+\textbf{Laplacian.} Heat $\partial_t u=\Delta u$; wave $\partial_{tt}u=\Delta u$; Helmholtz $-\Delta\varphi=\lambda\varphi$
+(Chladni patterns). $\Delta f(x)\propto$ deviation of $f$ from its local average.
+$\Delta_M$ depends on $g$ only $\Rightarrow$ isometry invariant.
+
+\textbf{Discrete operators} (P1 hat functions). $\nabla f$ constant per triangle.
+\[ W_{ij}=-\tfrac12(\cot\alpha_{ij}+\cot\beta_{ij}),\quad W_{ii}=-\textstyle\sum_{j\ne i}W_{ij}, \]
+\[ A_{ii}=\tfrac13\textstyle\sum_{T\ni i}|T| \quad(\text{one third of the incident areas}). \]
+$W$ symmetric, sparse, PSD, $W\mathbf 1=0$, $f^\top Wf=\sum_T|T|\,\|\nabla f\|^2$ (Dirichlet energy).
+\tikzfig{\begin{tikzpicture}[scale=1.0]
+  \coordinate (i) at (0,0); \coordinate (j) at (2.4,0); \coordinate (k) at (1.0,1.15); \coordinate (l) at (1.4,-1.05);
+  \fill[NavyBlue!8] (i)--(k)--(j)--(l)--cycle;
+  \draw (i)--(k)--(j)--(l)--cycle; \draw[very thick,BrickRed] (i)--(j);
+  \pic[draw,angle radius=3.5mm,"$\alpha_{ij}$",angle eccentricity=2.0,font=\scriptsize]{angle=i--k--j};
+  \pic[draw,angle radius=3.5mm,"$\beta_{ij}$",angle eccentricity=2.0,font=\scriptsize]{angle=j--l--i};
+  \foreach \p/\a in {i/left,j/right,k/above,l/below}{\fill (\p) circle (1.3pt) node[\a,font=\scriptsize]{$\p$};}
+  \node[font=\scriptsize,align=left,anchor=west] at (2.9,0.1) {edge $ij$ weighted by the two\\angles \emph{opposite} to it;\\obtuse angles $\Rightarrow$ negative weight.};
+\end{tikzpicture}}{Cotangent weights.}
+
+\textbf{Spectrum.} $W\Phi=A\Phi\Lambda$, $\Phi^\top A\Phi=I$, $0=\lambda_0<\lambda_1\le\dots$
+Coefficients $\alpha=\Phi^\top A f$, $f\approx\Phi_K\alpha_K$: \key{manifold Fourier basis}; truncation $=$ low-pass
+(keeps global shape, drops detail). Courant: $\varphi_n$ has $\le n$ nodal domains.
+\emph{Can one hear the shape?} Spectrum gives area, total curvature, $\chi$; not the geodesics (isospectral non-isometric shapes exist).
+\fig{l1_eigenfunctions}{LB eigenfunctions $\varphi_0,\dots,\varphi_4$ ($\lambda=0,\,2.6,\,3.4,\,5.1,\,7.6$): frequency grows with $\lambda$.}
+
+\textbf{Heat.} Implicit Euler $(A+tW)u_t=Au_0$. Kernel $k_t(x,y)=\sum_i e^{-\lambda_it}\varphi_i(x)\varphi_i(y)$;
+spectral diffusion $(\alpha_t)_i=e^{-\lambda_it}(\alpha_0)_i$.
+\key{HKS} $(x,t)=k_t(x,x)=\sum_ie^{-\lambda_it}\varphi_i(x)^2\approx\frac{1}{4\pi t}(1+\frac{K(x)}{3}t)$: multiscale intrinsic curvature,
+stable to noise and mild deformation; match points by nearest neighbour in HKS space.
+\key{WKS}: band-pass $\exp(-(e-\log\lambda_i)^2/2\sigma^2)$ instead of low-pass, sharper on medium frequencies. Learned spectral descriptors: learn the filter.
+\fig{l1_hks}{HKS for $t=0.004,\,0.008,\,0.02,\,2$: small $t$ = local curvature, large $t$ = global.}
+
+\textbf{Geodesics.} Varadhan $d(x,y)^2=\lim_{t\to0}-4t\log k_t(x,y)$. \key{Heat method}: (1) diffuse a Dirac for $t=h^2$;
+(2) $X=-\nabla u/\|\nabla u\|$ per triangle; (3) Poisson solve $\Delta\phi=\operatorname{div}X$.
+
+\link{the encoder's Fourier embedding $\gamma(\mathbf p)=[\sin(B\mathbf p),\cos(B\mathbf p),\mathbf p]$, frequencies $2^k\pi$,
+is the \emph{Euclidean} Fourier basis; the LB eigenbasis is its intrinsic analogue. The paper is \emph{extrinsic}: no
+isometry invariance. ``Global vector loses detail'' (DeepSDF) $\approx$ keeping only low frequencies.}
+
+% =====================================================================
+\section{Topology, parametrisation, alignment (L2)}
+
+\textbf{Correspondence problem.} Ideal map: feature-preserving, fast, low distortion, continuous, bijective.
+Families: descriptor NN (cheap, no continuity), spectral/functional maps (fast, no guarantee),
+cross-parametrisation (slow, bijective), deformation (slow, no continuity).
+
+\textbf{Topology.} Genus $g$ = (max.\ independent non-contractible loops)$/2$.
+\key{Euler--Poincaré} $\chi=V-E+F=2-2g$; closed triangle mesh: $3F=2E$, so $E\approx3V$, $F\approx2V$.
+Same genus $\Leftrightarrow$ continuous bijection exists; different genus = \key{topological obstruction}.
+Cut graph to a disk: $2g$ loops.
+
+\textbf{Distortion.} Per-triangle Jacobian $J$, singular values $\sigma_1\ge\sigma_2$:
+isometric $\sigma_1=\sigma_2=1$; conformal $\sigma_1=\sigma_2$ (angles); equiareal $\sigma_1\sigma_2=1$.
+Isometric $=$ conformal $+$ equiareal; a sphere cannot be flattened isometrically ($K\neq0$):
+Mercator is conformal, equal-area maps distort angles.
+\fig{l2_distortion}{Image of a square grid under isometric, conformal, equiareal maps.}
+
+\textbf{Tutte (fixed boundary).} Spring energy $\sum_{ij}w_{ij}\|u_i-u_j\|^2$ $\Rightarrow$ each interior vertex is a convex
+combination of its neighbours: $L_{II}u_I=-L_{IB}u_B$ (sparse linear solve, one per coordinate).
+\key{Tutte's theorem}: 3-connected planar graph, convex boundary, positive weights $\Rightarrow$ valid (bijective) embedding.
+Uniform weights lack \emph{linear reproduction}; cotangent (can be $<0$) or mean-value (positive) weights have it.
+\fig[0.8\linewidth]{l2_tutte}{Tutte (fixed circular boundary) vs.\ free boundary: the fixed boundary concentrates distortion.}
+
+\textbf{Conformal / LSCM (free boundary).} Conformal $\Rightarrow u,v$ harmonic. Riemann: any disk maps conformally to the unit disk.
+$d_{\text{conf}}=\frac12(\sigma_1-\sigma_2)^2=\frac12\|J\|_F^2-\det J$;
+$E_{\text{LSCM}}=\text{Dirichlet}-\text{signed area}$, quadratic.
+Spectral conformal: generalised eigenproblem, take the eigenvector of the \emph{3rd} smallest eigenvalue (first two are constants).
+More cuts or cone singularities lower distortion. Seamless/toric/orbifold Tutte: common domain $\Rightarrow$ bijective maps from a few landmarks.
+
+\textbf{Rigid alignment.} \key{ICP}: alternate (1) nearest neighbours, (2) best rigid motion.
+Kabsch/Procrustes: centre, $H=\sum(x_i-\bar x)(y_i-\bar y)^\top=U\Sigma V^\top$,
+$R=V\operatorname{diag}(1,1,\det VU^\top)U^\top$, $t=\bar y-R\bar x$. Energy decreases monotonically; local minima.
+
+\textbf{ARAP.} $E=\sum_i\sum_{j\in N(i)}w_{ij}\|(u_i-u_j)-R_i(x_i-x_j)\|^2$. Local step: $R_i$ from SVD of
+$S_i=\sum_jw_{ij}(x_i-x_j)(u_i-u_j)^\top$. Global step: $Wu=b$, $b_i=\sum_j\frac{w_{ij}}2(R_i+R_j)(x_i-x_j)$.
+Non-rigid ICP: NN + ARAP, $(W+\nu I)y=b+\nu q$. Strong regularisation; slow, small deformations.
+\fig{l2_arap}{ARAP: large handle-driven deformations keep local shape (rotations only).}
+
+\link{interpolating two latent sets needs an \emph{optimal one-to-one matching} $\pi^\star$ first (assignment problem): the same
+``correspondences, then interpolate/align'' logic as ICP. Without matching, morphing breaks at $\alpha=0.25$.
+A chair$\to$airplane morph changes topology; an implicit field allows it, a mesh-to-mesh map would hit the topological obstruction.}
+\fig[0.8\linewidth]{p_interpolation}{Our $C_0=2$ model: interpolation with optimal matching; last row without matching.}
+
+% =====================================================================
+\section{Deep learning on 3D data (L3)}
+
+\textbf{Challenge:} no canonical grid. Four families: multi-view, volumetric, point-based, intrinsic.
+Dataset: \key{ShapeNetCore}, 51k shapes, 55 categories (also ModelNet, ABC, ScanNet, Objaverse).
+\fig[0.85\linewidth]{l3_families}{The four families: multi-view, volumetric, point-based, intrinsic.}
+
+\textbf{Multi-view} (MVCNN, view pooling): reuse pretrained 2D CNNs/CLIP, differentiable rendering;
+bad for local tasks, deformable or topologically complex shapes.
+\textbf{Volumetric}: 3D convolution on voxels (3D-GAN); memory $O(r^3)$ $\Rightarrow$ low resolution; fixes: octrees (O-CNN), kd-nets,
+\key{sparse convolution} (Minkowski) $\to$ scales to scenes.
+
+\textbf{Point clouds: order invariance.} A per-point MLP has no shape awareness; an MLP on the flattened $3N$ vector depends on order and on $N$.
+\key{PointNet}: $f(X)=\gamma\big(\max_i h(x_i)\big)$, shared MLP + symmetric pooling (max or sum);
+T-Net learns an alignment; segmentation concatenates per-point and global features. No local structure.
+\tikzfig{\begin{tikzpicture}[node distance=3.5mm]
+  \node[blk,fill=white] (in) {$n\times3$\\points};
+  \node[blk,right=of in] (h) {shared\\MLP $h$};
+  \node[blk,fill=white,right=of h] (f) {$n\times1024$};
+  \node[blk,fill=BrickRed!12,right=of f] (mx) {max\\pool};
+  \node[blk,fill=white,right=of mx] (g) {global\\$1024$};
+  \node[blk,right=of g] (cls) {MLP $\gamma$};
+  \foreach \a/\b in {in/h,h/f,f/mx,mx/g,g/cls}{\draw[ar] (\a)--(\b);}
+  \node[lab,below=1mm of h] {same weights\\for every point};
+  \node[lab,below=1mm of mx] {symmetric $\Rightarrow$\\order invariant};
+\end{tikzpicture}}{PointNet: $f(X)=\gamma(\max_i h(x_i))$.}
+\key{PointNet++}: set abstraction $=$ \key{FPS} sampling + ball-query/kNN grouping + mini-PointNet, applied hierarchically (like conv + pooling).
+\key{DGCNN/EdgeConv}: $x_i'=\max_{j\in\mathrm{kNN}(i)}h(x_i,x_j-x_i)$, graph recomputed in \emph{feature} space at each layer (costly).
+\key{KPConv}: $(F*g)(x)=\sum_{x_i\in N(x)}g(x_i-x)f_i$, kernel $g$ interpolated from kernel points
+($g(y)=\sum_k\max(0,1-\|y-\tilde x_k\|/\sigma)W_k$); strong on segmentation.
+
+\textbf{Transformers} fit sets naturally. Point Transformer: vector attention with relative positional encoding $\delta=\theta(p_i-p_j)$.
+Point-BERT / Point-MAE: patch tokens (FPS + kNN + mini-PointNet), masked modelling.
+PTv3: kNN replaced by space-filling-curve serialisation. ULIP: align with CLIP.
+PointCleanNet: local PointNet regresses a displacement + outlier score.
+
+\textbf{Pros/cons.} Versatile, efficient; basic versions not rotation invariant; poor at non-rigid analysis and \emph{generation}
+(a cloud has no surface).
+
+\link{input $=$ 2048 surface points; seeds $=$ FPS ($N\to M=512$, ratio $1/4$) as in PointNet++; the encoder's cross-attention
+$\sum_j\mathrm{softmax}_j(\mathbf q_i^\top\mathbf k_j)\mathbf v_j$ is a learned \emph{symmetric} pooling (PointNet with soft weights).
+The \emph{latent} is itself a set $\Rightarrow$ decoder permutation invariant; operations across shapes must respect the set (matching).
+ConvONet $=$ volumetric limitation ($O(r^3)$ empty cells); PVD/LION = point-cloud generation needing a meshing step.}
+\fig{p_fps}{Random vs.\ FPS seeds on a toy surface (red: worst-covered point).}
+
+% =====================================================================
+\section{Learning on surfaces (L4)}
+
+\textbf{Projection-based}: geometry images, seamless toric covers $\to$ image CNN; non-unique, heavy distortion.
+
+\textbf{Spectral CNN} (Bruna): $f*g=\Phi\operatorname{diag}(\hat g)\Phi^\top Af$. \key{Basis depends on the shape}:
+filters do not transfer between shapes.
+
+\textbf{Geodesic CNN} (Masci): local polar patch $D(x)f(\rho,\theta)$, kernel $g(\rho,\theta)$;
+orientation only defined up to rotation $\Rightarrow$ angular max pooling (loses direction).
+MDGCNN keeps all rotations (equivariant), pools once at the end.
+Problem: patch operators are slow and break under \key{remeshing}.
+\fig[0.7\linewidth]{l4_gcnn}{Geodesic CNN: kernel $g(\rho,\theta)$ applied in local polar coordinates.}
+
+\textbf{DiffusionNet}: blocks = (i) \key{learned diffusion} $u\mapsto\Phi\operatorname{diag}(e^{-\lambda t})\Phi^\top Au$,
+time $t$ learned per channel (support from local to global; not spectral learning: no learned frequency filter);
+(ii) spatial \key{gradient features}: gradients as complex numbers in the tangent plane, learned scaling+rotation,
+inner products $\Rightarrow$ beyond radially symmetric filters;
+(iii) pointwise MLP. Lemma: diffusion + MLP represent all radially symmetric convolutions.
+Discretisation agnostic: train on meshes, test on point clouds.
+\fig{l4_diffusionnet}{DiffusionNet block: spectral diffusion with learned $t$, gradient features, per-vertex MLP.}
+
+\textbf{Transolver} (extrinsic, PDEs). Soft assignment $w_i=\mathrm{softmax}(\mathrm{Proj}(x_i))\in\R^M$;
+$M$ slice tokens $z_j=\sum_iw_{ij}x_i/\sum_iw_{ij}$; attention among the $M$ tokens; broadcast back $x_i'=\sum_jw_{ij}z_j'$.
+Cost $O(NM)$ instead of $O(N^2)$; no eigen-decomposition.
+\tikzfig{\begin{tikzpicture}[bx/.style={blk,minimum width=12.5mm}]
+  \foreach \y/\t in {0/Transolver, -1.55/3DShape2VecSet}{
+    \node[font=\scriptsize\bfseries,anchor=west] at (-0.62,\y+0.85) {\t};}
+  \foreach \n/\px/\yy/\t/\c in {a1/0/0/{$N$ points}/white, a2/2.35/0/{$M$ tokens}/NavyBlue!8, a3/4.7/0/{$M$ tokens$'$}/NavyBlue!8, a4/7.05/0/{$N$ points$'$}/white,
+      b1/0/-1.55/{$N$ points}/white, b2/2.35/-1.55/{$M$ latents}/NavyBlue!20, b3/4.7/-1.55/{$M$ latents$'$}/NavyBlue!20, b4/7.05/-1.55/{$\hat o(\x)$}/white}{
+    \node[bx,fill=\c] (\n) at (\px,\yy) {\t};}
+  \foreach \u/\v/\l in {a1/a2/{slice\\weights $w$}, a2/a3/{self-\\attention}, a3/a4/{reuse\\$w$},
+                        b1/b2/{cross-\\attention}, b2/b3/{$L\times$\\self-attn}, b3/b4/{query\\point $\x$}}{
+    \draw[ar] (\u)--node[lab,above=1pt]{\l} (\v);}
+\end{tikzpicture}}{Same pattern: compress $N$ points into $M$ tokens, mix them, read out at points (paper: $N=2048$, $M=512$).}
+
+\link{Transolver's ``$N$ points $\to M$ tokens $\to$ attention $\to$ back to points'' is the same pattern as
+3DShape2VecSet (Perceiver): $2048$ points $\to M$ latents (cross-attention) $\to L$ self-attention blocks $\to$ query $\x$ attends to the latents.
+DiffusionNet learns how far information spreads; we \emph{measured} that the decoder's attention is local and sparse
+($\sim$7 of 512 latents hold half the weight) $\Rightarrow$ open question: would windowed attention suffice?}
+\fig{p_attention}{Our A3: surface coloured by its main latent (left); the 30 latents one point attends to (right).}
+
+% =====================================================================
+\section{Implicit neural representations (L5)}
+
+\textbf{Implicit surface} $S=u^{-1}(0)$; $u$ = SDF, occupancy ($\{0,1\}$) or unsigned distance.
+Classical: Hoppe (oriented tangent planes, $\hat f(p)=n_i\cdot(p-c_i)$);
+\key{Poisson}: normals sample $\nabla\chi$, solve $\Delta\chi=\nabla\cdot\vec V$ on an adaptive octree, iso-value = mean of $\chi$ on samples;
+MLS / point-set surfaces. Watertight, robust to noise; lose sharp detail, bad with open boundaries.
+
+\textbf{Mesh extraction:} \key{marching cubes} on a grid, $2^8=256$ cases $\to15$ by symmetry, look-up table; ambiguous cases
+$\to$ refine or marching tetrahedra.
+\tikzfig{\begin{tikzpicture}[scale=0.42]
+  \draw[step=1,black!25] (0,0) grid (4,4);
+  \draw[black!50,dashed] (2,2) circle (1.55);
+  \foreach \x in {0,...,4}{\foreach \y in {0,...,4}{
+    \pgfmathparse{((\x-2)^2+(\y-2)^2<1.55^2)?1:0}
+    \ifnum\pgfmathresult=1 \fill[black] (\x,\y) circle (3.5pt); \else \fill[white,draw=black] (\x,\y) circle (3.5pt); \fi}}
+  \draw[very thick,BrickRed] (1.000,0.866)--(0.866,1.000)--(0.532,2.000)--(0.866,3.000)--(1.000,3.134)--(2.000,3.468)
+     --(3.000,3.134)--(3.134,3.000)--(3.468,2.000)--(3.134,1.000)--(3.000,0.866)--(2.000,0.532)--cycle;
+  \node[font=\scriptsize,below] at (2,-0.1) {marching squares};
+  \begin{scope}[xshift=5.4cm,yshift=1.6cm,scale=2.0]
+    \fill[black!15,draw=black!60] (1.6,1.25) circle (0.75); \fill[black!15,draw=black!60] (2.8,-0.75) circle (0.6);
+    \fill[black!15,draw=black!60] (4.6,0.5) circle (0.8);
+    \begin{scope}
+      \clip (-0.08,-1.05) rectangle (5.5,1.6);
+      \foreach \p/\r in {0.00/1.19,1.19/0.42,1.61/0.35,1.97/0.41,2.37/0.40,2.77/0.30,3.07/0.34,3.41/0.44}{
+        \draw[NavyBlue!60,dashed] (\p,0.15) circle (\r); \fill[NavyBlue] (\p,0.15) circle (1.6pt);}
+    \end{scope}
+    \draw[ar,NavyBlue] (0,0.15)--(3.85,0.15); \fill[BrickRed] (3.85,0.15) circle (2.2pt);
+    \node[font=\scriptsize,below] at (2.4,-1.35) {sphere tracing: step $=u(x_t)$};
+  \end{scope}
+\end{tikzpicture}}{Left: grid signs + linear interpolation on edges give the contour. Right: each step is safe because $u$ is a distance.}
+
+\textbf{Neural single shape.} DeepSDF: 8-layer MLP, clamped $L_1$ $|\mathrm{cl}(u_\theta)-\mathrm{cl}(s)|$, $\delta=0.1$.
+\key{Occupancy networks}: $\mathrm{BCE}(u_\theta(y),o)$. Both mostly used with a \emph{latent shape space}.
+SAL: unsigned supervision, sign-agnostic loss, geometric init $u_\theta(x)\approx\|x\|-r$.
+\key{IGR} (Eikonal): $\sum_i|u(x_i)|+\tau\|\nabla u(x_i)-n_i\|+\lambda\,\mathbb E(\|\nabla u\|-1)^2$.
+\key{SIREN}: $\sin(\omega x)$ activations (smooth, high frequency) + off-surface term $e^{-\alpha|u|}$.
+Neural-Pull: $q=p-u(p)\nabla u/\|\nabla u\|$ pulled onto the data.
+
+\textbf{Rendering}: \key{sphere tracing} steps by $u(x_t)$; needs a true (1-Lipschitz) SDF.
+\textbf{Detail}: implicit displacement field, base SDF (low-$\omega$ SIREN) + displacement along normal (high-$\omega$); detail transfer.
+\textbf{Analysis}: Eikonal has infinitely many solutions away from the surface; TV term on $\|\nabla u\|$ ($\nabla\|\nabla u\|=H_u\nabla u/\|\nabla u\|$) $\to$ medial axis / skeleton.
+
+\textbf{Lipschitz networks.} Composition of 1-Lipschitz maps is 1-Lipschitz; with $\|W\|_2\le1$ and monotone elementwise
+activations, $\|\nabla f\|=1$ a.e.\ forces $f$ linear $\Rightarrow$ use MaxMin/GroupSort or SDP-L residual layers.
+Kantorovich duality: $W_1=\sup_{\mathrm{Lip}\le1}\mathbb E_{P_1}f-\mathbb E_{P_2}f$ (WGAN); hinge-KR loss gives an SDF approximation.
+
+\link{3DShape2VecSet is a \emph{conditional occupancy network}: $\hat o(\x)=\mathrm{FC}(\text{cross-attn}(\x,\{\mathbf f_i\}))$,
+trained with BCE on volume + near-surface queries ($\mathrm{BCE}_{\rm vol}+0.1\,\mathrm{BCE}_{\rm near}+10^{-3}\mathrm{KL}$),
+mesh by marching cubes ($128^3$), evaluated by IoU / Chamfer. Occupancy, not SDF: no Eikonal term, no sphere tracing.
+The Fourier embedding plays SIREN's role: beat the spectral bias of MLPs.}
+\end{multicols}
+
+% =====================================================================
+\section{\texorpdfstring{Course $\leftrightarrow$ presentation: summary}{Course - presentation: summary}}
+\begin{center}
+\includegraphics[width=0.7\textwidth]{p_autoencoder}
+\captionof{figure}{3DShape2VecSet autoencoder (figure from the paper): point cloud $\to$ FPS queries $\to$ cross-attention $\to$ KL $\to$ self-attention $\to$ occupancy at query points.}
+\end{center}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}lX X@{}}
+\toprule
+\textbf{Course notion} & \textbf{Where it appears in 3DShape2VecSet} & \textbf{Our experiment / take-away} \\\midrule
+Occupancy net, DeepSDF (L5) & Decoder $=$ occupancy field conditioned on a latent \emph{set}; DeepSDF's single global vector is the first baseline &
+Global vector $\Rightarrow$ smooth shapes; $M=512$ vectors keep detail \\
+Marching cubes, Chamfer (L5) & Mesh extraction for evaluation & Chamfer on 200 shapes/class, $128^3$ grid \\
+Fourier basis, SIREN (L1, L5) & Fourier positional encoding, freq.\ $2^0\pi\ldots2^7\pi$ & Kept in fp32 in our fp16 training (precision of high frequencies)\\
+Spectral truncation (L1) & Compression of each latent to $C_0$ channels (Table 5) & Analogy: few coefficients keep the coarse shape; $C_0=2$ is the knee \\
+Volumetric limits (L3) & ConvONet: dense grid, mostly empty, $O(r^3)$ & Latents only on the surface (FPS seeds) \\
+PointNet / sets (L3) & Encoder = soft symmetric pooling; latent is an unordered set & Decoder is permutation invariant; latent order arbitrary \\
+FPS (PointNet++, L3) & Point queries $P_0=\mathrm{FPS}(P)$, $2048\to512$ & Seeds cover sparse regions; 2-D latent layout vs.\ seed $x,y,z$ (track B) \\
+Point transformers (L3) & Self-attention among latents ($L$ blocks) & Attention local and sparse (A3) \\
+Transolver tokens (L4) & $N$ points $\to M$ tokens $\to$ attention $\to$ query & Same Perceiver pattern \\
+DiffusionNet support (L4) & Attention range is learned, global in principle & Measured local $\Rightarrow$ windowed attention? \\
+Rotation invariance (L3) & Not built in; ShapeNet is pre-aligned & A2: Chamfer barely moves under rotation, not trained for it \\
+Symmetry, rigid alignment (L2) & Aligned data, symmetry plane $x=0$ & A5: channel 3 stores the side, mirror pairs coincide in ch.\ 1, 7 \\
+Correspondence / ICP (L2) & --- & Interpolation needs optimal matching of latents \\
+Topology (L2) & Implicit field: any genus, topology can change & Chair$\to$airplane morph through implicit field \\
+Intrinsic vs extrinsic (L1, L4) & Extrinsic ($xyz$ + Fourier), not isometry invariant & Only the output was tested under rotation (A2) \\
+\bottomrule
+\end{tabularx}
+
+\smallskip
+\small
+\textbf{Questions to expect, short answers.}
+\begin{enumerate}
+\item \emph{Why not a grid latent?} Memory $O(r^3)$ while the surface is 2-D (L3 volumetric); the set lives where the shape is.
+\item \emph{Why not a point-cloud generator?} No surface, needs a reconstruction step (Poisson/marching cubes, L5); occupancy is watertight by construction.
+\item \emph{How is permutation invariance ensured?} Attention pooling is symmetric (PointNet argument); the decoder sums over the set.
+\item \emph{Why FPS and not random sampling?} Even coverage of the surface (PointNet++); random seeds leave gaps where sampling is sparse.
+\item \emph{Is the latent intrinsic?} No: positions enter through a Fourier embedding of $xyz$; contrast with HKS/DiffusionNet, which are isometry invariant.
+\item \emph{Could it use an SDF?} Yes in principle (follow-ups do); then Eikonal regularisation and sphere tracing become available (L5).
+\item \emph{Why must interpolation match latents?} The set has no order (FPS starts at a random point); matching is a correspondence problem (L2).
+\end{enumerate}
+\end{document}
